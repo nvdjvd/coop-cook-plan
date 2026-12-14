@@ -25,6 +25,7 @@ STOCKOUT_BUMP = 1.15     # when an hour sold out, assume real demand was ~15% hi
 LAST_COOK_HOUR = "20:00" # no drops after this; later sales come out of the 20:00 drop
 CURRENT_PIECES_PER_HOUR = 24
 FRYER_MAX = 24           # most pieces the fryer holds in one drop
+HOLD_MINUTES = 90        # Coop's hard line: chicken under the lamp this long gets tossed
 LOW_CASE = 12            # case down to this many: start a full basket now, don't wait to run out
 COOK_MINUTES = 12        # every drop takes 12 minutes, any size
 
@@ -48,6 +49,43 @@ def estimate_demand(s, cooked_per_hour=CURRENT_PIECES_PER_HOUR):
     return s
 
 
+def split(hour, pieces):
+    """One hour's pieces as fryer batches: (ready minute of day, size). No batch is
+    over FRYER_MAX; an hour that needs more gets a second batch ready at half past."""
+    if not pieces:
+        return []
+    ready = int(hour[:2]) * 60
+    n = math.ceil(pieces / FRYER_MAX)
+    first = int(math.ceil(pieces / n / COOK_INCREMENT) * COOK_INCREMENT)
+    sizes = [first] + [(pieces - first) // (n - 1)] * (n - 1) if n > 1 else [pieces]
+    return [(ready + 60 * i // n, size) for i, size in enumerate(sizes)]
+
+
+def simulate(batches, demand_by_hour, until=None):
+    """Minute-by-minute case: customers spread evenly through each hour, oldest
+    chicken sells first, anything held HOLD_MINUTES gets tossed.
+    Returns (short pieces by hour, pieces tossed, pieces left at close)."""
+    stock, queue = [], sorted(batches)
+    short, tossed = {}, 0.0
+    hours = sorted(demand_by_hour)
+    end = (int(until[:2]) + 1) * 60 if until else (int(hours[-1][:2]) + 1) * 60
+    for m in range(int(hours[0][:2]) * 60, end):
+        while queue and queue[0][0] <= m:
+            stock.append(list(queue.pop(0)))
+        tossed += sum(b[1] for b in stock if m - b[0] >= HOLD_MINUTES)
+        stock = [b for b in stock if m - b[0] < HOLD_MINUTES and b[1] > 1e-9]
+        hour = f"{m // 60:02d}:00"
+        want = demand_by_hour.get(hour, 0) / 60
+        while want > 1e-9 and stock:
+            take = min(want, stock[0][1])
+            stock[0][1] -= take
+            want -= take
+            if stock[0][1] <= 1e-9:
+                stock.pop(0)
+        short[hour] = short.get(hour, 0) + want
+    return short, tossed, sum(b[1] for b in stock)
+
+
 def plan_for_day(s, location, day):
     """Return a DataFrame of hour -> pieces to cook for one location/day."""
     day = pd.Timestamp(day)
@@ -58,65 +96,54 @@ def plan_for_day(s, location, day):
     if hist.empty:
         raise SystemExit(f"No history for {location} on {day.day_name()}s.")
 
-    target = hist.groupby("hour").demand.quantile(COVER_PERCENTILE)
-    hours = sorted(target.index)
-    cook_hours = [h for h in hours if h <= LAST_COOK_HOUR]
+    target = hist.groupby("hour").demand.quantile(COVER_PERCENTILE).to_dict()
+    cook_hours = [h for h in sorted(target) if h <= LAST_COOK_HOUR]
 
-    # Cook so the case covers the expected demand through the end of each hour.
-    # Anything after the last cook hour is covered by that last drop.
-    rows, cum_cooked, cum_target = [], 0, 0.0
+    # Walk through the day: before each hour, simulate the case with what's already
+    # planned and cook just enough to cover that hour's expected sales with chicken
+    # that's still inside the hold time. The last drop also covers the 9 PM tail.
+    batches, rows = [], []
     for h in cook_hours:
-        cum_target += target[h]
-        if h == LAST_COOK_HOUR:
-            cum_target += sum(target[x] for x in hours if x > LAST_COOK_HOUR)
-        need = max(0.0, cum_target - cum_cooked)
-        pieces = int(math.ceil(need / COOK_INCREMENT) * COOK_INCREMENT) if need > 0 else 0
-        cum_cooked += pieces
+        horizon = None if h == LAST_COOK_HOUR else h
+        need = lambda b: sum(v for k, v in simulate(b, target, horizon)[0].items() if k >= h)
+        pieces = 0
+        while need(batches + split(h, pieces)) > 0.5 and pieces < 2 * FRYER_MAX:
+            pieces += COOK_INCREMENT
+        batches += split(h, pieces)
         rows.append({"hour": h, "cook": pieces, "expected_sales": round(target[h])})
     return pd.DataFrame(rows)
 
 
 def drops(plan):
-    """Turn the hourly plan into fryer drops. Each drop starts COOK_MINUTES before
-    it's needed; an hour that needs more than the fryer holds gets a second drop
-    ready at half past."""
+    """The plan as fryer drops: start COOK_MINUTES before each batch is needed."""
     out = []
     for r in plan.itertuples():
-        if not r.cook:
-            continue
-        ready = pd.Timestamp(f"2000-01-01 {r.hour}")
-        n = math.ceil(r.cook / FRYER_MAX)
-        first = int(math.ceil(r.cook / n / COOK_INCREMENT) * COOK_INCREMENT)
-        sizes = [first] + [(r.cook - first) // (n - 1)] * (n - 1) if n > 1 else [r.cook]
-        for i, size in enumerate(sizes):
-            t = ready + pd.Timedelta(minutes=60 * i / n)
-            out.append({"start": t - pd.Timedelta(minutes=COOK_MINUTES), "ready": t, "pieces": size})
+        for ready_min, size in split(r.hour, r.cook):
+            ready = pd.Timestamp("2000-01-01") + pd.Timedelta(minutes=ready_min)
+            out.append({"start": ready - pd.Timedelta(minutes=COOK_MINUTES), "ready": ready, "pieces": size})
     return pd.DataFrame(out)
 
 
 def backtest(s, weeks=2):
-    """Replay the last `weeks` of data: plan each day using only prior data,
-    then compare against what actually sold. Actual sales were capped by the old
-    schedule, so 'sold out' here is conservative."""
+    """Replay the last `weeks` of data: plan each day using only prior data, then run
+    both the old schedule and the plan through the same minute-by-minute case
+    (90-minute hold, oldest sells first) against what customers actually wanted."""
     last = s.date.max()
     days = pd.date_range(last - pd.Timedelta(days=7 * weeks - 1), last)
+    old = [(h * 60, CURRENT_PIECES_PER_HOUR) for h in range(11, int(LAST_COOK_HOUR[:2]) + 1)]
     out = []
     for loc in s.location.unique():
         for d in days:
-            plan = plan_for_day(s, loc, d).set_index("hour").cook
-            actual = s[(s.location == loc) & (s.date == d)].set_index("hour")
-            on_hand, short_hours = 0, 0
-            for h, row in actual.iterrows():
-                on_hand += plan.get(h, 0)
-                if row.demand > on_hand:
-                    short_hours += 1
-                on_hand = max(0, on_hand - row.demand)
-            cooked = plan.sum()
-            out.append({"location": loc, "date": d.date(), "new_cooked": cooked,
-                        "new_waste": on_hand, "new_short_hours": short_hours,
-                        "old_cooked": 240,
-                        "old_waste": 240 - actual.fried_chicken_pieces_sold.sum(),
-                        "old_short_hours": int(actual.sold_out.sum())})
+            plan = plan_for_day(s, loc, d)
+            new = [b for r in plan.itertuples() for b in split(r.hour, r.cook)]
+            actual = s[(s.location == loc) & (s.date == d)].set_index("hour").demand.to_dict()
+            row = {"location": loc, "date": d.date()}
+            for name, batches in (("old", old), ("new", new)):
+                short, tossed, left = simulate(batches, actual)
+                row[f"{name}_cooked"] = sum(n for _, n in batches)
+                row[f"{name}_waste"] = tossed + left
+                row[f"{name}_short_hours"] = sum(v > 0.5 for v in short.values())
+            out.append(row)
     return pd.DataFrame(out)
 
 

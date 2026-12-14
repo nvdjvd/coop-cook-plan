@@ -23,7 +23,8 @@ It prints the plan and writes `cook_sheet.html`, a printable sheet with one page
 - The input is the Toast hourly export (`date,location,hour,fried_chicken_pieces_sold`).
 - The tool looks at the last 6 weeks of the same weekday, for each location and hour.
 - Sales were capped by the old schedule: the case was empty at lunch on many days. Hours that sold out are bumped up 15%, since real demand was higher than recorded sales.
-- It cooks enough to cover the 75th percentile of demand, cumulatively, so leftovers carry into the next hour. Each drop is rounded up to a 6-piece basket.
+- It walks through the day minute by minute: customers are spread evenly through each hour, the oldest chicken sells first, and anything held 90 minutes is tossed (Coop's hard line). Before each hour it cooks just enough to cover the 75th percentile of that hour's demand with chicken that's still sellable. Each drop is rounded up to 6 pieces.
+- The backtest runs the old schedule and the plan through the same simulation. On the old schedule it reproduces Coop's real waste log within about 5%.
 - No drops after 8 PM. The 8 PM drop also covers the 9 PM tail.
 - The hourly need becomes fryer drops. Each drop starts 12 minutes before it's needed, and no drop is over 24 pieces. An hour that needs more gets a second drop at half past. (Confirmed with Dre: any size, any time, 12 min per batch, 24 max.)
 
