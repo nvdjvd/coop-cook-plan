@@ -116,7 +116,7 @@ with tab_how:
 - Leftovers in the case count toward the next drop, so nothing gets double-cooked.
 - Each drop starts {cp.COOK_MINUTES} minutes before it's needed and is never more than {cp.FRYER_MAX} pieces.
 - When the case ran empty in the past, we assume you'd have sold about {round((cp.STOCKOUT_BUMP - 1) * 100)}% more.
-  The "we ran out" button on the fry-station screen replaces that guess with real data.
+  The "case is low" button on the fry-station screen, and the "ran low at" line on the printed sheet, replace that guess with real data.
 """)
     loc = st.radio("Store", STORES, horizontal=True, key="how_loc")
     p = cp.plan_for_day(s, loc, default_day)

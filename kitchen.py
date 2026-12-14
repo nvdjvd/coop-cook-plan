@@ -1,4 +1,4 @@
-"""Fry-station screen: one big "next drop" card, a ✓ button, and a "we ran out" button.
+"""Fry-station screen: one big "next drop" card, a ✓ button, and a "case is low" button.
 
 Rendered as a self-contained HTML page (works in a tablet browser). The clock runs
 in the browser; check-offs and run-outs are kept on the tablet (localStorage) and
@@ -13,7 +13,7 @@ def kitchen_html(plan, location, day, demo_start=None):
     drops = [{"start": d.start.strftime("%H:%M"), "ready": d.ready.strftime("%H:%M"), "pieces": int(d.pieces)}
              for d in cp.drops(plan).itertuples()]
     cfg = {"store": location, "day": day.strftime("%Y-%m-%d"), "dayLabel": day.strftime("%A, %B %-d"),
-           "drops": drops, "increment": cp.COOK_INCREMENT, "cookMin": cp.COOK_MINUTES,
+           "drops": drops, "rescue": cp.FRYER_MAX, "low": cp.LOW_CASE, "cookMin": cp.COOK_MINUTES,
            "demoStart": demo_start}
     return """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -44,7 +44,7 @@ li.d{color:#666;text-decoration:line-through} li.n{background:#2a2a2a;font-weigh
 <div class="card" id="card"><div><div class="lbl" id="lbl">NEXT DROP</div>
   <div class="pcs" id="pcs"></div><div class="when" id="when"></div></div>
   <button class="btn done" id="doneBtn">✓ Dropped</button></div>
-<div class="row"><button class="btn out" id="outBtn">Case is empty — we ran out</button></div>
+<div class="row"><button class="btn out" id="outBtn">Case is low — <span id="lowN"></span> or fewer left</button></div>
 <div class="msg" id="msg"></div>
 <ul id="list"></ul>
 <div class="foot"><span id="prog"></span><a id="dl">Download today's log</a></div>
@@ -62,6 +62,7 @@ const fmt = m => { m = Math.floor(m); let h = Math.floor(m / 60) % 24, mm = Stri
                    return ((h + 11) % 12 + 1) + ":" + mm + (h < 12 ? " AM" : " PM"); };
 document.getElementById("store").textContent = C.store;
 document.getElementById("day").textContent = C.dayLabel;
+document.getElementById("lowN").textContent = C.low;
 
 const LATE_MIN = 10;  // a drop more than this overdue is treated as past, not nagged about
 const isPast = (d, now) => mins(d.start) < now - LATE_MIN;
@@ -95,24 +96,24 @@ function render() {
   }
   document.getElementById("list").innerHTML = C.drops.map((d, k) =>
     `<li class="${st.done.includes(k) || isPast(d, now) ? "d" : k === i ? "n" : ""}"><span>${fmt(mins(d.start))}</span><span>${d.pieces} pcs</span></li>`).join("");
-  const cooked = st.done.reduce((a, k) => a + C.drops[k].pieces, 0) + st.outs.length * C.increment;
+  const cooked = st.done.reduce((a, k) => a + C.drops[k].pieces, 0) + st.outs.length * C.rescue;
   const total = C.drops.reduce((a, d) => a + d.pieces, 0);
   document.getElementById("prog").textContent =
     `${st.done.length} of ${C.drops.length} drops · ${cooked} of ${total} pieces cooked` +
-    (st.outs.length ? ` · ran out ${st.outs.length}×` : "");
+    (st.outs.length ? ` · ran low ${st.outs.length}×` : "");
 }
 
 document.getElementById("doneBtn").onclick = () => { const i = next(); if (i >= 0) { st.done.push(i); save(); render(); } };
 document.getElementById("outBtn").onclick = () => {
   st.outs.push(fmt(nowMin())); save();
   const m = document.getElementById("msg");
-  m.textContent = `Drop ${C.increment} pieces right now. (Logged: ran out at ${fmt(nowMin())})`;
+  m.textContent = `Start a full ${C.rescue} right now. Same ${C.cookMin} minutes as a small drop. (Logged: low at ${fmt(nowMin())})`;
   m.style.display = "block"; setTimeout(() => m.style.display = "none", 15000); render();
 };
 document.getElementById("dl").onclick = () => {
   const rows = [["store", "date", "event", "time", "pieces"]];
   st.done.forEach(k => rows.push([C.store, C.day, "dropped", C.drops[k].start, C.drops[k].pieces]));
-  st.outs.forEach(t => rows.push([C.store, C.day, "ran_out", t, C.increment]));
+  st.outs.forEach(t => rows.push([C.store, C.day, "ran_low", t, C.rescue]));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\\n")], {type: "text/csv"}));
   a.download = `coop_log_${C.store}_${C.day}.csv`.replace(/ /g, "_"); a.click();

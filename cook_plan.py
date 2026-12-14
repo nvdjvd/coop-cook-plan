@@ -25,6 +25,7 @@ STOCKOUT_BUMP = 1.15     # when an hour sold out, assume real demand was ~15% hi
 LAST_COOK_HOUR = "20:00" # no drops after this; later sales come out of the 20:00 drop
 CURRENT_PIECES_PER_HOUR = 24
 FRYER_MAX = 24           # most pieces the fryer holds in one drop
+LOW_CASE = 12            # case down to this many: start a full basket now, don't wait to run out
 COOK_MINUTES = 12        # every drop takes 12 minutes, any size
 
 
@@ -137,10 +138,10 @@ def render_html(plans, day):
   </table>
   <ul>
     <li>Start each drop at the time shown. It's ready {COOK_MINUTES} minutes later.</li>
-    <li>Case empty before the next drop? Cook {COOK_INCREMENT} more right away and write the time below.</li>
+    <li><b>Case down to {LOW_CASE} or fewer and the next drop is 10+ minutes away? Start a full {FRYER_MAX} now</b> (same {COOK_MINUTES} minutes as a small drop) and write the time below.</li>
     <li>Still have more than {COOK_INCREMENT * 2} pieces in the case at a drop time? Cook {COOK_INCREMENT} less.</li>
   </ul>
-  <p style="font-size:20px">Ran out at: ________ &nbsp; ________ &nbsp; ________</p>
+  <p style="font-size:20px">Ran low at: ________ &nbsp; ________ &nbsp; ________</p>
   <p style="font-size:20px">Pieces left at close: ________</p>
 </section>""")
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>Cook sheet {day.date()}</title>
