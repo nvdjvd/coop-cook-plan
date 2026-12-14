@@ -158,17 +158,16 @@ def render_html(plans, day):
 <section>
   <h1>{loc}</h1>
   <h2>{day.strftime('%A, %B %-d')} &middot; Chicken drops</h2>
+  <ol class="rules">
+    <li>Follow the drop times below. Each drop is ready {COOK_MINUTES} minutes after you start it.</li>
+    <li><b>Case down to {LOW_CASE} and the next drop is 10+ min away? Drop a full {FRYER_MAX} now.</b> This beats everything else.</li>
+    <li><b>Timer hits {HOLD_MINUTES}? Toss it.</b> Case full and timer under 60 at a drop time? Cook {COOK_INCREMENT} less.</li>
+  </ol>
   <table>
     <tr><th>Start frying</th><th>Pieces</th><th>Ready</th></tr>
     {rows}
     <tr class='total'><td>Total</td><td class='cook'>{plan.cook.sum()}</td><td></td></tr>
   </table>
-  <ul>
-    <li>Start each drop at the time shown. It's ready {COOK_MINUTES} minutes later.</li>
-    <li><b>Case down to {LOW_CASE} or fewer and the next drop is 10+ minutes away? Start a full {FRYER_MAX} now</b> (same {COOK_MINUTES} minutes as a small drop) and write the time below.</li>
-    <li>More than {COOK_INCREMENT * 2} pieces in the case at a drop time <b>and the timer is under 60 min</b>? Cook {COOK_INCREMENT} less. Timer over 60? Cook the full drop: that chicken is about to go.</li>
-    <li><b>Timer hits {HOLD_MINUTES} minutes: toss it.</b> No exceptions. The plan already expects this.</li>
-  </ul>
   <p style="font-size:20px">Ran low at: ________ &nbsp; ________ &nbsp; ________</p>
   <p style="font-size:20px">Pieces left at close: ________</p>
 </section>""")
@@ -180,7 +179,8 @@ h1{{margin:0;font-size:36px}} h2{{margin:4px 0 16px;font-weight:normal;font-size
 table{{border-collapse:collapse;width:100%;font-size:28px}}
 td,th{{border:2px solid #000;padding:8px 14px;text-align:left}}
 th{{font-size:18px;background:#eee}} td.cook{{font-weight:bold;text-align:center;font-size:36px}}
-tr.total td{{background:#eee;font-size:22px}} ul{{font-size:16px;line-height:1.5}}
+tr.total td{{background:#eee;font-size:22px}}
+ol.rules{{font-size:20px;line-height:1.4;border:3px solid #000;padding:12px 12px 12px 40px;margin:0 0 16px}}
 </style></head><body>{''.join(pages)}</body></html>"""
 
 
