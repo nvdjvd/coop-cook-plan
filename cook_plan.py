@@ -166,7 +166,8 @@ def render_html(plans, day):
   <ul>
     <li>Start each drop at the time shown. It's ready {COOK_MINUTES} minutes later.</li>
     <li><b>Case down to {LOW_CASE} or fewer and the next drop is 10+ minutes away? Start a full {FRYER_MAX} now</b> (same {COOK_MINUTES} minutes as a small drop) and write the time below.</li>
-    <li>Still have more than {COOK_INCREMENT * 2} pieces in the case at a drop time? Cook {COOK_INCREMENT} less.</li>
+    <li>More than {COOK_INCREMENT * 2} pieces in the case at a drop time <b>and the timer is under 60 min</b>? Cook {COOK_INCREMENT} less. Timer over 60? Cook the full drop: that chicken is about to go.</li>
+    <li><b>Timer hits {HOLD_MINUTES} minutes: toss it.</b> No exceptions. The plan already expects this.</li>
   </ul>
   <p style="font-size:20px">Ran low at: ________ &nbsp; ________ &nbsp; ________</p>
   <p style="font-size:20px">Pieces left at close: ________</p>
