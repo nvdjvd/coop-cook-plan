@@ -137,9 +137,11 @@ def render_html(plans, day):
   </table>
   <ul>
     <li>Start each drop at the time shown. It's ready {COOK_MINUTES} minutes later.</li>
-    <li>Case empty before the next drop? Cook {COOK_INCREMENT} more right away and write the time on this sheet.</li>
+    <li>Case empty before the next drop? Cook {COOK_INCREMENT} more right away and write the time below.</li>
     <li>Still have more than {COOK_INCREMENT * 2} pieces in the case at a drop time? Cook {COOK_INCREMENT} less.</li>
   </ul>
+  <p style="font-size:20px">Ran out at: ________ &nbsp; ________ &nbsp; ________</p>
+  <p style="font-size:20px">Pieces left at close: ________</p>
 </section>""")
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>Cook sheet {day.date()}</title>
 <style>

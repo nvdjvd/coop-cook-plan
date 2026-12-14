@@ -61,7 +61,7 @@ with tab_save:
     tot = bt[["old_cooked", "new_cooked", "old_waste", "new_waste",
               "old_short_hours", "new_short_hours"]].sum() / weeks
 
-    cost = st.number_input("Your cost per piece (chicken + breading + oil), $", 0.10, 5.00, 1.00, 0.05,
+    cost = st.number_input("Your cost per piece (chicken + breading + oil), $", 0.10, 5.00, 1.10, 0.05,
                            help="Change this to your real number and everything below updates.")
     saved_pcs = tot.old_cooked - tot.new_cooked
     st.markdown(f"## You'd save about **${saved_pcs * cost:,.0f} a week** "
