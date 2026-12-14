@@ -24,6 +24,8 @@ COOK_INCREMENT = 6       # fryer basket size: round every drop up to a multiple 
 STOCKOUT_BUMP = 1.15     # when an hour sold out, assume real demand was ~15% higher
 LAST_COOK_HOUR = "20:00" # no drops after this; later sales come out of the 20:00 drop
 CURRENT_PIECES_PER_HOUR = 24
+FRYER_MAX = 24           # most pieces the fryer holds in one drop
+COOK_MINUTES = 12        # every drop takes 12 minutes, any size
 
 
 def load_sales(path):
@@ -73,6 +75,24 @@ def plan_for_day(s, location, day):
     return pd.DataFrame(rows)
 
 
+def drops(plan):
+    """Turn the hourly plan into fryer drops. Each drop starts COOK_MINUTES before
+    it's needed; an hour that needs more than the fryer holds gets a second drop
+    ready at half past."""
+    out = []
+    for r in plan.itertuples():
+        if not r.cook:
+            continue
+        ready = pd.Timestamp(f"2000-01-01 {r.hour}")
+        n = math.ceil(r.cook / FRYER_MAX)
+        first = int(math.ceil(r.cook / n / COOK_INCREMENT) * COOK_INCREMENT)
+        sizes = [first] + [(r.cook - first) // (n - 1)] * (n - 1) if n > 1 else [r.cook]
+        for i, size in enumerate(sizes):
+            t = ready + pd.Timedelta(minutes=60 * i / n)
+            out.append({"start": t - pd.Timedelta(minutes=COOK_MINUTES), "ready": t, "pieces": size})
+    return pd.DataFrame(out)
+
+
 def backtest(s, weeks=2):
     """Replay the last `weeks` of data: plan each day using only prior data,
     then compare against what actually sold. Actual sales were capped by the old
@@ -104,20 +124,19 @@ def render_html(plans, day):
     pages = []
     for loc, plan in plans.items():
         rows = "".join(
-            f"<tr><td>{pd.Timestamp('2000-01-01 ' + r.hour).strftime('%-I:%M %p')}</td>"
-            f"<td class='cook'>{r.cook if r.cook else '—'}</td></tr>"
-            for r in plan.itertuples())
+            f"<tr><td>{d.start:%-I:%M}</td><td class='cook'>{d.pieces}</td><td>{d.ready:%-I:%M}</td></tr>"
+            for d in drops(plan).itertuples())
         pages.append(f"""
 <section>
   <h1>{loc}</h1>
   <h2>{day.strftime('%A, %B %-d')} &middot; Chicken drops</h2>
   <table>
-    <tr><th>Time</th><th>Pieces to cook</th></tr>
+    <tr><th>Start frying</th><th>Pieces</th><th>Ready</th></tr>
     {rows}
-    <tr class='total'><td>Total</td><td class='cook'>{plan.cook.sum()}</td></tr>
+    <tr class='total'><td>Total</td><td class='cook'>{plan.cook.sum()}</td><td></td></tr>
   </table>
   <ul>
-    <li>Drop at the top of the hour. "—" means don't cook: what's in the case covers it.</li>
+    <li>Start each drop at the time shown. It's ready {COOK_MINUTES} minutes later.</li>
     <li>Case empty before the next drop? Cook {COOK_INCREMENT} more right away and write the time on this sheet.</li>
     <li>Still have more than {COOK_INCREMENT * 2} pieces in the case at a drop time? Cook {COOK_INCREMENT} less.</li>
   </ul>
@@ -157,8 +176,8 @@ def main():
     plans = {loc: plan_for_day(s, loc, day) for loc in sorted(s.location.unique())}
     for loc, plan in plans.items():
         print(f"\n{loc} — {day.strftime('%a %b %-d')}")
-        for r in plan.itertuples():
-            print(f"  {r.hour}  cook {r.cook:>3}")
+        for d in drops(plan).itertuples():
+            print(f"  start {d.start:%-I:%M}  {d.pieces:>3} pcs  (ready {d.ready:%-I:%M})")
         print(f"  total {plan.cook.sum()}")
     Path(args.out).write_text(render_html(plans, day))
     print(f"\nPrintable sheet: {args.out}")

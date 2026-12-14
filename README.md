@@ -3,8 +3,13 @@
 Tells the fry station how many pieces of chicken to cook each hour, per location.
 
 ## Use it
+Web app for the kitchen and owner:
 ```
-pip install pandas
+pip install pandas streamlit
+streamlit run app.py        # opens http://localhost:8501
+```
+Command line:
+```
 python cook_plan.py                    # plan for the day after the last date in the export
 python cook_plan.py --date 2026-10-20  # plan a specific day
 python cook_plan.py --sales path/to/next_weeks_export.csv
@@ -18,10 +23,10 @@ It prints the plan and writes `cook_sheet.html`, a printable sheet with one page
 - Sales were capped by the old schedule: the case was empty at lunch on many days. Hours that sold out are bumped up 15%, since real demand was higher than recorded sales.
 - It cooks enough to cover the 75th percentile of demand, cumulatively, so leftovers carry into the next hour. Each drop is rounded up to a 6-piece basket.
 - No drops after 8 PM. The 8 PM drop also covers the 9 PM tail.
+- The hourly need becomes fryer drops. Each drop starts 12 minutes before it's needed, and no drop is over 24 pieces. An hour that needs more gets a second drop at half past. (Confirmed with Dre: any size, any time, 12 min per batch, 24 max.)
 
 All of these settings are constants at the top of `cook_plan.py`.
 
 ## Assumptions to confirm with Coop
-- They can cook in 6-piece increments instead of fixed 24-piece batches.
 - Holding chicken for an hour or two is acceptable. Today they hold it all day and discard at close.
 - The 15% stockout bump is a placeholder. Fix it by logging the time they run out.
