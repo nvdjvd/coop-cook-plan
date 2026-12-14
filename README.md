@@ -33,3 +33,6 @@ All of these settings are constants at the top of `cook_plan.py`.
 ## Assumptions to confirm with Coop
 - Holding chicken for an hour or two is acceptable. Today they hold it all day and discard at close.
 - The 15% stockout bump is a placeholder. Fix it by logging the time they run out.
+
+## AI transcript
+`ai_transcripts/claude_code_session.txt` is the full Claude Code session: data analysis, inbox replies, and building this tool. One email address is redacted.
