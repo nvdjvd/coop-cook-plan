@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 import cook_plan as cp
+from kitchen import kitchen_html
 
 HERE = Path(__file__).parent
 st.set_page_config(page_title="Coop Chicken · Cook Plan", page_icon="🍗", layout="wide")
@@ -26,17 +27,33 @@ def load(file_bytes_or_path):
     return cp.estimate_demand(cp.load_sales(file_bytes_or_path))
 
 
-# --- Sidebar: data + day -----------------------------------------------------
+# --- Sidebar ----------------------------------------------------------------
 st.sidebar.title("🍗 Coop Chicken")
-upload = st.sidebar.file_uploader("Weekly Toast export (hourly sales CSV)", type="csv")
+view = st.sidebar.radio("Who's using this?", ["🍳 Fry station", "📊 Owner"])
+location = st.sidebar.radio("Location", ["Fishtown", "Northern Liberties"])
+
+upload = None
+if view == "📊 Owner":
+    upload = st.sidebar.file_uploader("Weekly Toast export (hourly sales CSV)", type="csv")
 s = load(upload if upload is not None else HERE / "data" / "toast_hourly_sales.csv")
-st.sidebar.caption(f"Data through {s.date.max():%a %b %-d, %Y}")
-
 default_day = s.date.max() + pd.Timedelta(days=1)
-day = pd.Timestamp(st.sidebar.date_input("Day to plan", default_day))
-location = st.sidebar.radio("Location", sorted(s.location.unique()))
 
-tab_sheet, tab_why, tab_results = st.tabs(["Today's cook sheet", "Why these numbers", "Old vs. new"])
+# --- Fry station: just the next drop, big ------------------------------------
+if view == "🍳 Fry station":
+    day = default_day
+    with st.sidebar.expander("Demo clock"):
+        demo = st.toggle("Pretend it's a different time", value=False)
+        demo_t = st.time_input("Start the clock at", pd.Timestamp("2000-01-01 11:40").time(), step=300)
+    plan = cp.plan_for_day(s, location, day)
+    st.iframe(kitchen_html(plan, location, day,
+                                 demo_t.hour * 60 + demo_t.minute if demo else None), height=1250)
+    st.stop()
+
+# --- Owner view ----------------------------------------------------------------
+st.sidebar.caption(f"Data through {s.date.max():%a %b %-d, %Y}")
+day = pd.Timestamp(st.sidebar.date_input("Day to plan", default_day))
+
+tab_sheet, tab_why, tab_results = st.tabs(["Printable cook sheet", "Why these numbers", "Old vs. new"])
 
 plan = cp.plan_for_day(s, location, day)
 

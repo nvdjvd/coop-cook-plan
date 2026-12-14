@@ -8,6 +8,8 @@ Web app for the kitchen and owner:
 pip install pandas streamlit
 streamlit run app.py        # opens http://localhost:8501
 ```
+- **Fry station view** (for a tablet at the fryer) shows only the next drop in big type, flashes red at drop time, and has one ✓ button. A "we ran out" button tells the cook what to do and logs the time, which gives us real sell-out data instead of a guess. The day's log downloads as a CSV. Use "Demo clock" in the sidebar to simulate any time of day.
+- **Owner view** has the printable sheet, a "why these numbers" chart, the old-vs-new backtest, and an upload for next week's Toast export.
 Command line:
 ```
 python cook_plan.py                    # plan for the day after the last date in the export
