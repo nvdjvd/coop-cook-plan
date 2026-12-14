@@ -37,12 +37,11 @@ if view == "🍳 Fry station":
     location = st.sidebar.radio("Location", STORES)
     s = load(HERE / "data" / "toast_hourly_sales.csv")
     day = s.date.max() + pd.Timedelta(days=1)
-    with st.sidebar.expander("Demo clock"):
-        demo = st.toggle("Pretend it's a different time", value=False)
-        demo_t = st.time_input("Start the clock at", pd.Timestamp("2000-01-01 11:40").time(), step=300)
+    CLOCKS = {"Real time": None, "11:45 AM · lunch rush": 11 * 60 + 45, "12:15 PM · mid-lunch": 12 * 60 + 15,
+              "2:45 PM · slow afternoon": 14 * 60 + 45, "5:45 PM · dinner": 17 * 60 + 45}
+    demo_start = CLOCKS[st.sidebar.selectbox("Clock (for demos)", list(CLOCKS))]
     plan = cp.plan_for_day(s, location, day)
-    st.iframe(kitchen_html(plan, location, day,
-                           demo_t.hour * 60 + demo_t.minute if demo else None), height=1250)
+    st.iframe(kitchen_html(plan, location, day, demo_start), height=1250)
     st.stop()
 
 # --- Owner view ----------------------------------------------------------------
